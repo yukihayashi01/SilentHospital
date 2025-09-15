@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>The Silent Hospital — Interactive Roadmap</title>
+  <style>
+    :root{--bg:#0f1115;--card:#111217;--accent:#8fb7ff;--muted:#9aa4b2;--good:#34d399}
+    body{font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; background:linear-gradient(180deg,#09090b 0%, #0f1115 100%); color:#e6eef8; margin:0; padding:24px}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:0;color:var(--muted)}
+    .layout{display:grid;grid-template-columns:1fr 420px;gap:18px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:14px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6);}
+
+    /* Gantt-style timeline */
+    .gantt{padding:12px}
+    .gantt-grid{display:grid;grid-template-columns:140px repeat(16,1fr);gap:8px;align-items:center}
+    .gantt-grid .row{display:contents}
+    .phase{font-weight:600}
+    .cell{height:28px;border-radius:6px;background:rgba(255,255,255,0.02);display:flex;align-items:center;padding:6px;font-size:12px;color:var(--muted)}
+    .bar{height:20px;border-radius:6px;background:linear-gradient(90deg,var(--accent),#5fb0ff);box-shadow:0 4px 10px rgba(79,142,255,0.12)}
+    /* simple mapping: columns represent half-weeks from Sept 15 to Dec 25 (approx 16 columns) */
+
+    /* Kanban */
+    .kanban{display:flex;gap:12px}
+    .column{flex:1;min-width:120px;background:rgba(255,255,255,0.02);padding:10px;border-radius:10px}
+    .col-title{font-size:13px;margin:0 0 8px 0;color:var(--muted)}
+    .card-item{background:linear-gradient(180deg,#0f1720,#0b1116);padding:10px;border-radius:8px;margin-bottom:8px;cursor:grab}
+    .card-item.dragging{opacity:0.6}
+
+    /* Progress & checklist */
+    .progress{display:flex;align-items:center;gap:12px}
+    .progress-bar{flex:1;height:12px;background:rgba(255,255,255,0.04);border-radius:999px;overflow:hidden}
+    .progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--good),#60a5fa);}
+    .small{font-size:13px;color:var(--muted)}
+
+    /* notes */
+    textarea{width:100%;height:140px;background:transparent;border:1px dashed rgba(255,255,255,0.04);padding:10px;border-radius:8px;color:inherit}
+
+    footer{margin-top:12px;display:flex;gap:8px}
+    button{background:var(--accent);border:none;padding:8px 10px;border-radius:8px;color:#061025;cursor:pointer;font-weight:600}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+
+    .meta{font-size:12px;color:var(--muted);margin-top:8px}
+
+    @media (max-width:980px){.layout{grid-template-columns:1fr;}.gantt-grid{grid-template-columns:140px repeat(8,1fr)}}
+  </style>
+</head>
+<body>
+  <header>
+    <div style="width:52px;height:52px;border-radius:10px;background:linear-gradient(135deg,#0b1220,#17212b);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--accent)">SH</div>
+    <div>
+      <h1>The Silent Hospital — Interactive Roadmap</h1>
+      <p class="lead">Solo dev plan • Target release: December • Autosaves to your browser (LocalStorage)</p>
+    </div>
+  </header>
+
+  <div class="layout">
+    <main>
+      <div class="card gantt" id="ganttCard">
+        <h3 style="margin-top:0">Gantt Timeline (Sept 15 → Dec 25)</h3>
+        <div class="gantt-grid" id="ganttGrid">
+          <!-- Header -->
+          <div class="phase">Phase</div>
+          <!-- 16 columns mapping to timeline -->
+        </div>
+        <p class="meta">Tip: Drag tasks in the Kanban to update status. Tick checkboxes to update progress.</p>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3 style="margin-top:0">Kanban Board</h3>
+        <div class="kanban" id="kanban">
+          <div class="column" data-col="todo">
+            <p class="col-title">To Do</p>
+          </div>
+          <div class="column" data-col="inprogress">
+            <p class="col-title">In Progress</p>
+          </div>
+          <div class="column" data-col="testing">
+            <p class="col-title">Testing</p>
+          </div>
+          <div class="column" data-col="done">
+            <p class="col-title">Done</p>
+          </div>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <input id="newTaskInput" placeholder="New task title" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit" />
+          <button id="addTaskBtn">Add</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3 style="margin-top:0">Weekly Notes</h3>
+        <textarea id="notes" placeholder="Write your weekly summary or dev notes here..."></textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+          <div class="small">Autosaves every 6s • Use Export to print or save PDF (Ctrl+P)</div>
+          <div>
+            <button id="exportBtn">Export / Print</button>
+            <button class="ghost" id="clearAll">Clear All</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <aside>
+      <div class="card">
+        <h3 style="margin-top:0">Project Progress</h3>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div class="progress">
+            <div style="width:80px">Overall</div>
+            <div class="progress-bar"><div class="progress-fill" id="overallFill"></div></div>
+            <div style="width:48px;text-align:right" id="overallPct">0%</div>
+          </div>
+
+          <div>
+            <p class="small" style="margin:6px 0 4px">Phase Checkboxes</p>
+            <div><label><input type="checkbox" class="phaseCB" data-phase="preprod"> Pre-Production (Sept 15 – Sept 30)</label></div>
+            <div><label><input type="checkbox" class="phaseCB" data-phase="core"> Core Systems (Oct 1 – Oct 31)</label></div>
+            <div><label><input type="checkbox" class="phaseCB" data-phase="content"> Content & Atmosphere (Nov 1 – Nov 25)</label></div>
+            <div><label><input type="checkbox" class="phaseCB" data-phase="testing"> Testing & Polish (Nov 26 – Dec 10)</label></div>
+            <div><label><input type="checkbox" class="phaseCB" data-phase="releaseprep"> Release Prep (Dec 11 – Dec 20)</label></div>
+            <div><label><input type="checkbox" class="phaseCB" data-phase="release"> Release (Dec 21 – Dec 25)</label></div>
+          </div>
+
+          <div style="margin-top:12px">
+            <p class="small">Quick Actions</p>
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <button id="saveBtn">Save Now</button>
+              <button class="ghost" id="loadBtn">Load</button>
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <p class="small">Storage Info</p>
+            <div id="storageInfo" class="small"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3 style="margin-top:0">How to Use</h3>
+        <ol class="small">
+          <li>Add tasks and drag them across columns as you work.</li>
+          <li>Tick phase checkboxes to update overall progress.</li>
+          <li>Notes autosave. Use Export to print/save as PDF.</li>
+          <li>Progress is stored in your browser only (LocalStorage).</li>
+        </ol>
+      </div>
+
+    </aside>
+  </div>
+
+  <script>
+    // Simple interactive roadmap app: Kanban + checklist + simple Gantt visuals
+    const DEFAULT_STATE = {
+      tasks: [
+        {id:1,title:'Define scope & must-have list',col:'todo'},
+        {id:2,title:'Greybox prototype (movement, flashlight)',col:'todo'},
+        {id:3,title:'Repo & version control setup',col:'todo'},
+        {id:4,title:'Player systems: movement & sanity',col:'todo'},
+        {id:5,title:'Multiplayer basics: lobby & sync',col:'todo'},
+        {id:6,title:'AI enemies: sound detection',col:'todo'},
+        {id:7,title:'Map blockout & layout',col:'todo'},
+        {id:8,title:'Art pass & lighting',col:'todo'},
+        {id:9,title:'Playtests & bug fixes',col:'todo'},
+        {id:10,title:'Release build & store page',col:'todo'}
+      ],
+      phases:{preprod:false,core:false,content:false,testing:false,releaseprep:false,release:false},
+      notes:'',
+      updated:Date.now()
+    }
+
+    // localStorage key
+    const KEY = 'silentHospital.roadmap.v1';
+
+    function save(state){
+      state.updated = Date.now();
+      localStorage.setItem(KEY, JSON.stringify(state));
+      updateStorageInfo();
+    }
+    function load(){
+      const raw = localStorage.getItem(KEY);
+      if(!raw) return DEFAULT_STATE;
+      try{ return JSON.parse(raw);}catch(e){return DEFAULT_STATE}
+    }
+
+    // DOM helpers
+    const kanban = document.getElementById('kanban');
+    const notesEl = document.getElementById('notes');
+    const storageInfo = document.getElementById('storageInfo');
+    const overallFill = document.getElementById('overallFill');
+    const overallPct = document.getElementById('overallPct');
+
+    let state = load();
+
+    function renderKanban(){
+      // clear columns
+      document.querySelectorAll('.column').forEach(c=>{c.querySelectorAll('.card-item')?.forEach(n=>n.remove())});
+      const cols = ['todo','inprogress','testing','done'];
+      cols.forEach(col=>{
+        const container = document.querySelector(`.column[data-col="${col}"]`);
+        const items = state.tasks.filter(t=>t.col===col);
+        items.forEach(it=>{
+          const d = document.createElement('div');
+          d.className='card-item'; d.draggable=true; d.dataset.id = it.id; d.textContent = it.title;
+          // small checkbox to quickly mark done
+          const cb = document.createElement('input'); cb.type='checkbox'; cb.style.marginRight='8px';
+          cb.checked = (it.col==='done');
+          cb.addEventListener('change',()=>{
+            it.col = cb.checked ? 'done' : 'todo';
+            renderAll();
+            save(state);
+          })
+          d.prepend(cb);
+          container.appendChild(d);
+        })
+      })
+      attachDragHandlers();
+      updateProgress();
+    }
+
+    function attachDragHandlers(){
+      let dragged = null;
+      document.querySelectorAll('.card-item').forEach(el=>{
+        el.addEventListener('dragstart',e=>{dragged=el;el.classList.add('dragging')});
+        el.addEventListener('dragend',e=>{el.classList.remove('dragging');dragged=null});
+      });
+      document.querySelectorAll('.column').forEach(col=>{
+        col.addEventListener('dragover',e=>{e.preventDefault();col.style.outline='2px dashed rgba(255,255,255,0.04)'});
+        col.addEventListener('dragleave',e=>{col.style.outline='none'});
+        col.addEventListener('drop',e=>{
+          col.style.outline='none';
+          if(!dragged) return;
+          const id = parseInt(dragged.dataset.id);
+          const task = state.tasks.find(t=>t.id===id);
+          task.col = col.dataset.col;
+          save(state);
+          renderAll();
+        })
+      })
+    }
+
+    // simple progress calculation
+    function updateProgress(){
+      const total = state.tasks.length || 1;
+      const done = state.tasks.filter(t=>t.col==='done').length;
+      const pct = Math.round((done/total)*100);
+      overallFill.style.width = pct + '%';
+      overallPct.textContent = pct + '%';
+      // update phase checkboxes visual if all tasks for those phases done (optional)
+    }
+
+    // Phase checkboxes handlers
+    document.querySelectorAll('.phaseCB').forEach(cb=>{
+      cb.addEventListener('change',()=>{
+        state.phases[cb.dataset.phase] = cb.checked;
+        save(state);
+        updateProgress();
+      })
+    })
+
+    // add new task
+    document.getElementById('addTaskBtn').addEventListener('click',()=>{
+      const val = document.getElementById('newTaskInput').value.trim();
+      if(!val) return alert('Enter a task title');
+      const id = Date.now();
+      state.tasks.push({id:id,title:val,col:'todo'});
+      document.getElementById('newTaskInput').value='';
+      save(state); renderAll();
+    })
+
+    // export/print
+    document.getElementById('exportBtn').addEventListener('click',()=>{
+      window.print();
+    })
+
+    // save/load buttons
+    document.getElementById('saveBtn').addEventListener('click',()=>{ save(state); alert('Saved to browser'); });
+    document.getElementById('loadBtn').addEventListener('click',()=>{ state = load(); renderAll(); alert('Loaded'); });
+    document.getElementById('clearAll').addEventListener('click',()=>{ if(confirm('Clear local roadmap and notes?')){ localStorage.removeItem(KEY); state = JSON.parse(JSON.stringify(DEFAULT_STATE)); renderAll(); save(state); }})
+
+    // notes autosave every 6 seconds
+    notesEl.value = state.notes || '';
+    let autosaveTimer = null;
+    notesEl.addEventListener('input',()=>{ state.notes = notesEl.value; if(autosaveTimer) clearTimeout(autosaveTimer); autosaveTimer = setTimeout(()=>{ save(state); },6000); });
+
+    // storage info
+    function updateStorageInfo(){
+      const raw = localStorage.getItem(KEY);
+      if(!raw) storageInfo.textContent = 'No saved roadmap yet.';
+      else{
+        const size = (new Blob([raw]).size/1024).toFixed(1)+' KB';
+        const parsed = JSON.parse(raw);
+        const time = new Date(parsed.updated).toLocaleString();
+        storageInfo.textContent = `${size} • Last saved: ${time}`;
+      }
+    }
+
+    // Gantt rendering - simple approximate bars
+    function renderGantt(){
+      const grid = document.getElementById('ganttGrid');
+      // clear existing columns (except header)
+      grid.innerHTML = '';
+      const headerPhase = document.createElement('div'); headerPhase.className='phase'; headerPhase.textContent='Phase'; grid.appendChild(headerPhase);
+      // render 16 columns representing timeline chunks
+      for(let i=0;i<16;i++){
+        const col = document.createElement('div'); col.className='cell'; col.textContent=''; grid.appendChild(col);
+      }
+      // rows: phases
+      const rows = [
+        {name:'Pre-Production',start:0,end:1},
+        {name:'Core Systems',start:2,end:6},
+        {name:'Content & Atmosphere',start:6,end:10},
+        {name:'Testing & Polish',start:10,end:12},
+        {name:'Release Prep',start:12,end:14},
+        {name:'Release',start:14,end:15}
+      ];
+      rows.forEach(r=>{
+        const phaseCell = document.createElement('div'); phaseCell.className='phase'; phaseCell.textContent = r.name; grid.appendChild(phaseCell);
+        for(let c=0;c<16;c++){
+          const cell = document.createElement('div'); cell.className='cell';
+          if(c>=r.start && c<=r.end){
+            const bar = document.createElement('div'); bar.className='bar'; bar.style.width='100%'; cell.appendChild(bar);
+          }
+          grid.appendChild(cell);
+        }
+      })
+    }
+
+    function renderAll(){
+      renderGantt(); renderKanban(); updatePhaseCheckboxes(); notesEl.value = state.notes || '';
+      updateStorageInfo();
+    }
+
+    function updatePhaseCheckboxes(){
+      document.querySelectorAll('.phaseCB').forEach(cb=>{ cb.checked = !!state.phases[cb.dataset.phase]; })
+    }
+
+    // initial render
+    renderAll();
+
+    // autosave every 15s
+    setInterval(()=>{ save(state); },15000);
+  </script>
+</body>
+</html>
